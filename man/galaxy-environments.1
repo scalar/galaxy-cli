@@ -11,6 +11,9 @@ Prints every environment \-\-environment accepts, with the base URL it selects a
 .TP
 \fB\-\-format\fR \fI<format>\fR
 Output format: auto, json, jsonl, pretty, raw, toon, yaml. Without one, or with auto or pretty, the list is drawn for a reader: the default marked, each base URL behind its name, and colour only when standard output is a terminal. Name a machine format to parse it.
+.TP
+\fB\-\-no\-input\fR
+Never prompt; a command that would ask fails instead.
 .SH "ENVIRONMENTS"
 \-\-environment selects one of these base URLs, or SCALAR_ENVIRONMENT when the flag is not passed, and production is used when neither is. Run galaxy environments to print the same list.
 .TP

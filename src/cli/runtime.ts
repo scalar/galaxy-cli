@@ -7,7 +7,7 @@ import as from 'ansis';
 import { Command, Option } from 'commander';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
-import { addContextCommand, markCommand, markUnmarkedCommands } from './context.js';
+import { type ContextAgentGuide, addContextCommand, markCommand, markUnmarkedCommands } from './context.js';
 import { listRow } from './list';
 import { setNoInput } from './prompt';
 import { encodeToon } from './toon.js';
@@ -132,6 +132,9 @@ export type CreateProgramOptions = {
   readonly defaultErrorFormat: OutputFormat;
   readonly clientOptions: readonly CliClientOptionDefinition[];
   readonly commands: readonly CliCommandDefinition[];
+  // What `context` prints beside the tree for an agent: how to run unattended, how to
+  // authenticate, where errors go, and the exit statuses. Generated with the README and SKILL.md.
+  readonly agentGuide: ContextAgentGuide;
   // Descriptions for the resource-shaped parents commands hang under. Only described groups are
   // listed; Commander already creates an undescribed parent implicitly.
   readonly groups?: readonly CliCommandGroup[];
@@ -194,6 +197,7 @@ export const createProgram = ({
   defaultErrorFormat,
   clientOptions,
   commands,
+  agentGuide,
   groups,
   completions,
   environments = [],
@@ -258,7 +262,8 @@ export const createProgram = ({
   // (`completion`, `login`, `upgrade`, …), and `context` describes it that way. Registered last, so
   // the hidden `context` command never shadows a name the commands above claimed.
   markUnmarkedCommands(program, 'builtin');
-  addContextCommand(program, usageExitCode);
+  addContextCommand(program, usageExitCode, agentGuide);
+  acceptNoInput(program);
 
   return program;
 };
@@ -610,6 +615,19 @@ const noInputOption = (): Option => {
   return option;
 };
 
+// `--no-input` turns prompting off for the whole run, so every command takes it: with positional
+// options a flag after a subcommand is parsed by that subcommand alone, and a script appending it
+// to any command line must not meet "unknown option". Generated commands and groups register it
+// themselves; this gives it to the runtime's own leaves (`completion`, `logout`, `upgrade`, `context`,
+// …). Every group here came from `ensureCommandPath`, which registered it with positional options.
+// Custom code runs later: its chain commands and groups get the flag as they are built, and a
+// command it adds straight on Commander keeps only the flags it declares.
+const acceptNoInput = (command: Command): void => {
+  const declared = command.options.some((option) => option.long === '--no-input');
+  if (command.commands.length === 0 && !declared) command.addOption(noInputOption());
+  for (const child of command.commands) acceptNoInput(child);
+};
+
 const clientOptionDescription = (option: CliClientOptionDefinition): string => {
   const parts: string[] = [];
   if (option.description) parts.push(option.description);
@@ -773,6 +791,11 @@ const ensureCommandPath = (
       continue;
     }
     const next = usageExitCode(new Command(part)).showHelpAfterError();
+    // A flag typed between a group and its subcommand is parsed by the group, so it takes `--no-input`.
+    // Positional options, which `addCommand` does not copy from the program, keep the group to what
+    // comes before its subcommand: otherwise it would also take a `--no-input` typed after it, which
+    // a custom command declaring its own flag of that name reads as the negation of `input`.
+    next.enablePositionalOptions().addOption(noInputOption());
     // A group is created as the parent of its first command, so this is the only moment it can be
     // described: Commander never revisits it, and an undescribed group is a bare name in --help.
     const description = groupDescription(groups, walked);
@@ -937,9 +960,17 @@ const sdkClientOptions = async (
     defaultHeaders: {
       'X-Scalar-Lang': 'cli',
       'X-Scalar-Runtime': 'cli',
-      'X-Scalar-CLI-Command': command.name(),
+      'X-Scalar-CLI-Command': commandPathOf(command).join(' '),
     },
   };
+};
+
+// The path below the program as Commander registered it: an alias resolves to its command's name.
+const commandPathOf = (command: Command): string[] => {
+  const path: string[] = [];
+  for (let current: Command | null = command; current?.parent; current = current.parent)
+    path.unshift(current.name());
+  return path;
 };
 
 const applyStoredCredentials = async (

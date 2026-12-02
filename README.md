@@ -156,7 +156,7 @@ man galaxy-<resource>-<command>
 
 ## Authentication
 
-Pass credentials to the generated client constructor. Environment variables are read automatically when supported by the target runtime.
+Pass credentials as the flags below on any command. A credential that names an environment variable is read from it when its flag is not passed.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -219,7 +219,7 @@ Generated clients support request timeouts and retry temporary failures such as 
 - `--transform <path>` and `--transform-error <path>` — dot-path transform for data/error output.
 - `--raw-output`, `-r` — print transformed string values without JSON quotes.
 - `--max-items <count>` — bound iterator, streaming, and WebSocket command output.
-- `--no-input` — never prompt: a command that would ask fails instead, the same as it does without a terminal.
+- `--no-input` — never prompt: a command that would ask fails instead, the same as it does without a terminal. Every command and group accepts it, before or after any subcommand, so a script can append it to any command line. The `help` command is the exception: it takes the flag only after the command it describes (`help <command> --no-input`).
 - Errors carry a stable `code` and an actionable `hint` beside the API's own message, and each failure class exits with its own status: `1` `error`, `2` `usage`, `10` `auth-failed`, `11` `not-found`, `12` `rate-limited`, `13` `client-error`, `14` `server-error`, `15` `connection-error`.
 
 <br />
