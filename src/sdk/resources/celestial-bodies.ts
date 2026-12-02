@@ -45,7 +45,26 @@ export namespace CelestialBody {
      */
     diameter?: number;
     type?: 'moon' | 'asteroid' | 'comet';
-    orbit?: unknown;
+    orbit?: Satellite.Orbit;
+  }
+
+  export namespace Satellite {
+    export interface Orbit {
+      /**
+       * A planet in the Scalar Galaxy
+       */
+      planet?: PlanetsAPI.Planet;
+      /**
+       * Orbital period in Earth days
+       * @format float
+       */
+      orbitalPeriod?: number;
+      /**
+       * Average distance from the planet in kilometers
+       * @format float
+       */
+      distance?: number;
+    }
   }
 }
 
@@ -61,7 +80,26 @@ export declare namespace CelestialBodyCreateParams {
      */
     diameter?: number;
     type?: 'moon' | 'asteroid' | 'comet';
-    orbit?: unknown;
+    orbit?: Satellite.Orbit;
+  }
+
+  export namespace Satellite {
+    export interface Orbit {
+      /**
+       * A planet in the Scalar Galaxy
+       */
+      planet?: PlanetsAPI.PlanetParam;
+      /**
+       * Orbital period in Earth days
+       * @format float
+       */
+      orbitalPeriod?: number;
+      /**
+       * Average distance from the planet in kilometers
+       * @format float
+       */
+      distance?: number;
+    }
   }
 }
 export declare namespace CelestialBodies {
