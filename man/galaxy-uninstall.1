@@ -8,6 +8,10 @@ galaxy\-uninstall \- report how to remove this galaxy installation
 Prints how to remove this installation of galaxy, chosen from how the running executable was installed: the owning package manager's own removal command where one owns it, and the path to delete otherwise.
 .PP
 Deliberately reports rather than removes. Deleting files a package manager owns leaves that manager's database inconsistent, and a command that deletes its own executable cannot report what happened if the deletion half\-succeeds.
+.SH "OPTIONS"
+.TP
+\fB\-\-no\-input\fR
+Never prompt; a command that would ask fails instead.
 .SH "EXIT STATUS"
 .TP
 \fB0\fR

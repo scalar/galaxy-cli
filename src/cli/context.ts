@@ -5,10 +5,15 @@ import { Command, type Argument, type Option } from 'commander';
 //
 // The generator reads this JSON from the built CLI to render the man pages, the completion scripts,
 // the README and SKILL.md and the manifest, so commands added beside the generated ones are
-// documented like them. Its shape is versioned by `CLI_CONTEXT_VERSION`.
+// documented like them. An agent reads it to drive the CLI unattended: beside the tree it carries
+// how to run without prompts, how to authenticate, where errors go, the statuses the runtime
+// classifies, and the ones each command owns. Its shape is versioned by `CLI_CONTEXT_VERSION`.
 
-/** Bumped when a field changes meaning, so the generator can refuse JSON it cannot read. */
-export const CLI_CONTEXT_VERSION = 1;
+/**
+ * Bumped when a field is added, removed or changes meaning, so the generator can refuse JSON it
+ * cannot read. 2 added `notes` and `exitCodes`.
+ */
+export const CLI_CONTEXT_VERSION = 2;
 
 /** A positional argument of a command. */
 export type ContextArgument = {
@@ -80,12 +85,46 @@ export type ContextCommand = {
   readonly commands: readonly ContextCommand[];
 };
 
+/** How an agent runs this CLI unattended, one paragraph of plain text per topic. */
+export type ContextNotes = {
+  /** Which commands can prompt, and how to run each without a terminal. */
+  readonly nonInteractive: string;
+  /** Which flags and environment variables carry credentials, and the order they are read in. */
+  readonly authentication: string;
+  /** Where a failure is written, in what format, and what to branch on. */
+  readonly errors: string;
+};
+
+/** One exit status the CLI can end with. */
+export type ContextExitCode = {
+  readonly status: number;
+  /** The error body's stable `code` for this status, when the runtime classified the failure. */
+  readonly code?: string;
+  readonly description: string;
+  /** The command that owns this status (`<bin> lint`); absent for a status of the runtime's own. */
+  readonly command?: string;
+};
+
+/** What the generator compiles into the CLI for `context` to print beside the tree. */
+export type ContextAgentGuide = {
+  readonly notes: ContextNotes;
+  /** The statuses the runtime classifies; the ones custom commands own are added from the tree. */
+  readonly exitCodes: readonly ContextExitCode[];
+};
+
 /** The whole command tree, as printed by `<bin> context`. */
 export type CliContext = {
   readonly contextVersion: typeof CLI_CONTEXT_VERSION;
   readonly name: string;
   readonly version: string;
   readonly description: string;
+  readonly notes: ContextNotes;
+  /**
+   * The statuses the runtime classifies and every status a command owns (declared with
+   * `.exitCode()`, or the signal statuses of a `.longRunning()` command), in numeric order; the
+   * runtime's own first. A declined or interrupted confirm prompt (1, 130) is not listed.
+   */
+  readonly exitCodes: readonly ContextExitCode[];
   /** Options accepted by the root command. */
   readonly options: readonly ContextOption[];
   readonly commands: readonly ContextCommand[];
@@ -201,19 +240,54 @@ const toCommand = (command: Command, parentPath: readonly string[], binary: stri
 };
 
 /**
- * Describes the CLI from its root command: every command with its arguments, options and recorded
- * switches. Commands are listed in registration order, the order `--help` uses.
+ * Describes the CLI from its root command: the guide's notes, the exit statuses, and every command
+ * with its arguments, options and recorded switches. Commands are listed in registration order, the
+ * order `--help` uses.
  */
-export const buildCliContext = (program: Command): CliContext => ({
-  contextVersion: CLI_CONTEXT_VERSION,
-  name: program.name(),
-  version: program.version() ?? '',
-  description: program.description(),
-  options: visibleOptions(program),
-  commands: program.commands
+export const buildCliContext = (program: Command, guide: ContextAgentGuide): CliContext => {
+  const commands = program.commands
     .filter((command) => !contextCommands.has(command))
-    .map((command) => toCommand(command, [], program.name())),
-});
+    .map((command) => toCommand(command, [], program.name()));
+  return {
+    contextVersion: CLI_CONTEXT_VERSION,
+    name: program.name(),
+    version: program.version() ?? '',
+    description: program.description(),
+    notes: guide.notes,
+    exitCodes: [...guide.exitCodes, ...declaredExitCodes(commands)].sort(
+      (left, right) => left.status - right.status,
+    ),
+    options: visibleOptions(program),
+    commands,
+  };
+};
+
+/**
+ * The statuses custom commands own, each naming its command, in tree order: those declared with
+ * `.exitCode()`, and the signal statuses a `.longRunning()` command exits with when it is stopped
+ * (`#cli` maps SIGINT and SIGTERM to them). Read off the tree rather than compiled in, since custom
+ * code registers them when it loads. Two commands may give one status different meanings, so each
+ * keeps its own entry; `buildCliContext` sorts them all by status.
+ */
+const declaredExitCodes = (commands: readonly ContextCommand[]): readonly ContextExitCode[] =>
+  commands.flatMap((command) => [
+    ...Object.entries(command.switches?.exitCodes ?? {}).map(([status, description]) => ({
+      status: Number(status),
+      description,
+      command: command.command,
+    })),
+    ...(command.switches?.longRunning ? SIGNAL_EXIT_CODES : []).map((entry) => ({
+      ...entry,
+      command: command.command,
+    })),
+    ...declaredExitCodes(command.commands),
+  ]);
+
+/** How a long-running command ends when it is stopped; `#cli` reserves both, so no chain declares them. */
+const SIGNAL_EXIT_CODES: readonly { readonly status: number; readonly description: string }[] = [
+  { status: 130, description: 'Stopped by an interrupt (SIGINT, Ctrl-C).' },
+  { status: 143, description: 'Stopped by SIGTERM.' },
+];
 
 /** Flattens the tree into every runnable command, depth first. */
 export const runnableCommands = (commands: readonly ContextCommand[]): readonly ContextCommand[] =>
@@ -229,11 +303,15 @@ export const CONTEXT_COMMAND_NAME = 'context';
  * Registers the hidden `context` command. It prints the tree of the program it is attached to when it
  * runs, not when it is registered, so commands added afterwards (by custom code) are part of it.
  */
-export const addContextCommand = (program: Command, configure: (command: Command) => Command): void => {
+export const addContextCommand = (
+  program: Command,
+  configure: (command: Command) => Command,
+  guide: ContextAgentGuide,
+): void => {
   const command = configure(new Command(CONTEXT_COMMAND_NAME))
     .description('Print the command tree as JSON')
     .action(() => {
-      process.stdout.write(`${JSON.stringify(buildCliContext(program), null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(buildCliContext(program, guide), null, 2)}\n`);
     });
   markCommand(command, { source: 'builtin' });
   contextCommands.add(command);
