@@ -464,7 +464,26 @@ export namespace PlanetCreateParams {
      */
     diameter?: number;
     type?: 'moon' | 'asteroid' | 'comet';
-    orbit?: unknown;
+    orbit?: Satellite.Orbit;
+  }
+
+  export namespace Satellite {
+    export interface Orbit {
+      /**
+       * A planet in the Scalar Galaxy
+       */
+      planet?: PlanetCreateParams;
+      /**
+       * Orbital period in Earth days
+       * @format float
+       */
+      orbitalPeriod?: number;
+      /**
+       * Average distance from the planet in kilometers
+       * @format float
+       */
+      distance?: number;
+    }
   }
 }
 
@@ -567,7 +586,26 @@ export namespace PlanetUpdateParams {
      */
     diameter?: number;
     type?: 'moon' | 'asteroid' | 'comet';
-    orbit?: unknown;
+    orbit?: Satellite.Orbit;
+  }
+
+  export namespace Satellite {
+    export interface Orbit {
+      /**
+       * A planet in the Scalar Galaxy
+       */
+      planet?: PlanetUpdateParams;
+      /**
+       * Orbital period in Earth days
+       * @format float
+       */
+      orbitalPeriod?: number;
+      /**
+       * Average distance from the planet in kilometers
+       * @format float
+       */
+      distance?: number;
+    }
   }
 }
 

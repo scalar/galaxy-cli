@@ -69,8 +69,18 @@ main() {
   [ "$actual" = "$expected" ] ||
     fail "checksum mismatch for ${asset} (expected ${expected}, got ${actual})${retry}"
 
-  tar -xzf "${staging}/${asset}" -C "$staging"
+  # The executable and the man pages are extracted apart, each by name, so the pages can never cost the
+  # install: a release from before they were packed has none, and tar refuses (and fails on) a member
+  # whose name climbs out with `..`. The pages land in a directory of their own and are copied out by
+  # `install_man_pages`, which trusts nothing about them. The executable's extraction stays fatal, so a
+  # full disk or a truncated archive is reported as that rather than as a build that will not run.
+  tar -xzf "${staging}/${asset}" -C "$staging" "$BIN" ||
+    fail "could not extract the ${BIN} executable from ${asset}"
   [ -f "${staging}/${BIN}" ] || fail "${asset} did not contain the expected ${BIN} executable"
+  # A dot name, which no command can take (`commandSafeName` strips a leading dot), so it never meets
+  # the executable just extracted beside it.
+  mkdir "${staging}/.man-pages"
+  tar -xzf "${staging}/${asset}" -C "${staging}/.man-pages" man 2>/dev/null || true
 
   mkdir -p "$install_dir"
   # Staged inside the install directory so the final `mv` is a rename within one filesystem: atomic,
@@ -89,8 +99,86 @@ main() {
   mv -f "$pending" "${install_dir}/${BIN}"
   pending=''
 
+  # `--version` prints `<bin> version <x>`; only the version itself goes into the line below, which
+  # already names the command. A build that prints the bare version is read the same way.
+  installed="${installed##* }"
   say "Installed ${BIN}${installed:+ ${installed}} to ${install_dir}/${BIN}"
+  install_man_pages "$install_dir" "${staging}/.man-pages/man"
   setup_path "$install_dir"
+}
+
+# Copies the man pages the archive carries into the `share/man/man1` beside the install directory, so
+# `man galaxy` works after a default install: man-db and macOS `man` both derive a man directory from
+# each PATH entry (`…/bin` → `…/share/man`), so no MANPATH change is needed. Never fatal, since the
+# executable is already in place: a step it skips is said in one line.
+#
+# The archive is an untrusted download as far as this step goes, so only a regular file named
+# `galaxy.1` or `galaxy-<name>.1` is copied, never a symlink or any other name. That keeps it from
+# writing outside the man directory or over another program's page. Each page is staged beside its
+# destination and renamed over it, so a page from an earlier install is replaced, and a symlink planted
+# at a page's name is removed rather than followed. Nothing else in the directory is touched.
+install_man_pages() {
+  pages="$2"
+  # A release without pages, or one whose `man` is not a plain directory, has nothing to install.
+  { [ -d "$pages" ] && [ ! -L "$pages" ]; } || return 0
+  dir="$1"
+  while [ "${dir%/}" != "$dir" ] && [ "$dir" != / ]; do dir="${dir%/}"; done
+  case "$dir" in
+    # man maps /bin to /usr/share/man; the prefix rule would make a /share at the filesystem root.
+    /bin) man_dir='/usr/share/man/man1' ;;
+    */bin) man_dir="${dir%/bin}/share/man/man1" ;;
+    bin) man_dir='share/man/man1' ;;
+    *)
+      say "Skipped the man pages: ${dir} is not a bin directory, so man would not look beside it"
+      return 0
+      ;;
+  esac
+  # Root with another user's home directory (the `sudo` case `setup_path` describes) would leave the
+  # directories it creates there owned by root, `~/.local/share` included, which that user's own
+  # programs then cannot write into.
+  case "$man_dir" in
+    "${HOME:-/nonexistent}"/*)
+      if [ "$(id -u)" = 0 ] && [ -z "$(find "${HOME}/." -prune -user 0 -print 2>/dev/null)" ]; then
+        say "Skipped the man pages: running as root would leave ${man_dir} owned by root in another user's home directory"
+        return 0
+      fi
+      ;;
+  esac
+  mkdir -p "$man_dir" 2>/dev/null || {
+    say "Skipped the man pages: ${man_dir} could not be created"
+    return 0
+  }
+  count=0
+  for page in "$pages"/*.1; do
+    name="${page##*/}"
+    case "$name" in
+      "${BIN}.1" | "${BIN}"-*.1) ;;
+      *) continue ;;
+    esac
+    case "$name" in
+      *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-]*) continue ;;
+    esac
+    { [ -f "$page" ] && [ ! -L "$page" ]; } || continue
+    # `mv` onto a symlink to a directory, or onto a directory, moves the file into it rather than
+    # replacing the name, so a link there is removed first and a real directory leaves the page out.
+    if [ -L "${man_dir}/${name}" ]; then
+      rm -f "${man_dir}/${name}"
+    elif [ -d "${man_dir}/${name}" ]; then
+      continue
+    fi
+    staged="$(mktemp "${man_dir}/.${name}.XXXXXX" 2>/dev/null)" || {
+      say "Skipped the man pages: ${man_dir} could not be written"
+      return 0
+    }
+    if cat "$page" >"$staged" 2>/dev/null && chmod 644 "$staged" && mv -f "$staged" "${man_dir}/${name}"; then
+      count=$((count + 1))
+    else
+      rm -f "$staged"
+      say "Skipped the man pages: ${man_dir} could not be written"
+      return 0
+    fi
+  done
+  [ "$count" -eq 0 ] || say "Installed the man pages to ${man_dir}"
 }
 
 # Prints a progress line on stderr, keeping stdout free for anything piping this script's output.

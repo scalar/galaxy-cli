@@ -5,6 +5,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { stderr as processStderr, stdin as processStdin } from 'node:process';
 
+import { redactUrl } from '../sdk/internal/utils/log';
 import {
   type CredentialStoreLocation,
   type HeldProfile,
@@ -335,7 +336,9 @@ export const runLogout = async (auth: CliAuthDefinition, baseUrl: string, all: b
     const outcomes = await Promise.all(
       removed.map(({ key, held }) => {
         const base = profileBase(auth, key);
-        return revokeHeld(auth, base, base, held);
+        // Named by its key when it has no base, which `safeText` prints masked; the `default`
+        // profile has no URL to name and keeps reading "the API".
+        return revokeHeld(auth, base, base || (key === 'default' ? '' : key), held);
       }),
     );
     for (const message of outcomes.flat()) warn(message);
@@ -375,7 +378,11 @@ const profileBase = (auth: CliAuthDefinition, key: string): string => {
     ...(auth.environments ?? []).map((environment) => environment.url),
   ];
   const base = known.find((url) => url && profileKey(url) === key);
-  return base ? withoutCredentials(base) : key;
+  if (base) return withoutCredentials(base);
+  // A key from a base URL `URL` could not parse is that URL's masked text, which does parse (with
+  // `***` as its user name). It is no base to resolve an endpoint against, as the URL it stands for
+  // was not, so a revocation never goes to a URL built from a mask. Such a key keys to something else.
+  return profileKey(key) === key ? key : '';
 };
 
 /** A URL with any `user:password@` removed, or the value unchanged when it does not parse. */
@@ -1304,7 +1311,9 @@ const requestDeviceAuthorization = async (
   if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
     throw new Error('The device authorization endpoint returned no usable expiry.');
   }
-  const verificationUrl = requireSecureUrl(verificationUri, baseUrl, 'device verification URL').toString();
+  const verificationUrl = withoutUserinfo(
+    requireSecureUrl(verificationUri, baseUrl, 'device verification URL'),
+  ).toString();
   return {
     deviceCode,
     verificationUrl,
@@ -1535,7 +1544,9 @@ const authorizationCodeFlow = async (
 ): Promise<{ readonly token: TokenResponse; readonly clientId: string | undefined }> => {
   const clientId = method.clientId;
   if (!clientId || !method.authorizationUrl) throw new Error('This flow needs a configured OAuth client id.');
-  const authorizeUrl = requireSecureUrl(method.authorizationUrl, baseUrl, 'authorization endpoint');
+  const authorizeUrl = withoutUserinfo(
+    requireSecureUrl(method.authorizationUrl, baseUrl, 'authorization endpoint'),
+  );
   const verifier = base64Url(randomBytes(32));
   const challenge = base64Url(createHash('sha256').update(verifier).digest());
   const state = base64Url(randomBytes(16));
@@ -2276,16 +2287,40 @@ const sameToken = (received: string, expected: string): boolean => {
 const base64Url = (bytes: Buffer): string => bytes.toString('base64url');
 
 /**
- * Strips anything from a network-supplied string that a terminal would act on.
+ * `url` with its `user:password@` removed, for a link this module prints, or opens in a browser.
+ *
+ * A relative authorization or verification endpoint inherits the base URL's userinfo when resolved
+ * against it, so a `--base-url https://user:secret@host` would otherwise put the password on the
+ * terminal, on the browser's command line and in its history. Removed rather than masked: the link
+ * is one the user opens, so it has to keep working, and the provider never needed the base URL's
+ * credentials.
+ */
+const withoutUserinfo = (url: URL): URL => {
+  url.username = '';
+  url.password = '';
+  return url;
+};
+
+/**
+ * Strips anything from a network-supplied string that a terminal would act on, and masks the
+ * credentials in any URL it holds.
  *
  * An OAuth error message reaches stderr verbatim, and both the redirect query and the token
  * endpoint's response body are written by whoever the document points at, so control characters
  * (escape sequences that reposition the cursor or recolour the line) are removed and the result is
  * capped rather than printed as received.
+ *
+ * Every URL this module prints goes through here (the base URL a sign-in or sign-out names, an
+ * issuer, an endpoint, a provider's error text), so here is where the embedded SDK's printed-URL
+ * redaction runs: a userinfo up to its last `@` and credential query values become `***`. It
+ * runs first: replacing a control character with a space would end a userinfo run early and leave
+ * the rest of a password in the clear, and the cap cuts text that is already masked.
  */
 const safeText = (value: string): string => {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point.
-  const stripped = value.replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ').trim();
+  const stripped = redactUrl(value)
+    .replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ')
+    .trim();
   return stripped.length > 200 ? stripped.slice(0, 200) + '...' : stripped;
 };
 

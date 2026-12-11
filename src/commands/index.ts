@@ -9,7 +9,9 @@ import {
   type CliCommandGroup,
   type CliEnvironment,
 } from '../cli/runtime';
+import type { ContextAgentGuide } from '../cli/context';
 import { completions } from '../cli/completions';
+import { manPages } from '../cli/man-pages';
 import type { CliAuthDefinition } from '../cli/login';
 import { addUpgradeCommands, notifyIfOutdated } from '../cli/upgrade';
 
@@ -116,6 +118,7 @@ const commands = [
       ['oAuth2'],
       ['openIDConnect'],
     ],
+    bodyless: true,
     positional: [],
     flags: [
       {
@@ -174,6 +177,7 @@ const commands = [
         location: 'body',
         required: false,
         valueKind: 'string',
+        nullable: true,
       },
       {
         name: 'type',
@@ -279,6 +283,27 @@ const commands = [
         valueKind: 'array',
         repeatable: true,
         itemKind: 'object',
+        arrayItemParent: true,
+      },
+      {
+        name: 'atmosphere.compound',
+        optionKey: 'atmosphere.compound',
+        paramKey: 'atmosphere',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['compound'],
+        arrayItem: true,
+      },
+      {
+        name: 'atmosphere.percentage',
+        optionKey: 'atmosphere.percentage',
+        paramKey: 'atmosphere',
+        location: 'body',
+        required: false,
+        valueKind: 'number',
+        objectPath: ['percentage'],
+        arrayItem: true,
       },
       {
         name: 'discovered-at',
@@ -295,6 +320,7 @@ const commands = [
         location: 'body',
         required: false,
         valueKind: 'string',
+        nullable: true,
       },
       {
         name: 'satellite',
@@ -305,6 +331,59 @@ const commands = [
         valueKind: 'array',
         repeatable: true,
         itemKind: 'object',
+        arrayItemParent: true,
+      },
+      {
+        name: 'satellite.name',
+        optionKey: 'satellite.name',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['name'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.description',
+        optionKey: 'satellite.description',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        nullable: true,
+        objectPath: ['description'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.diameter',
+        optionKey: 'satellite.diameter',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        description: 'Diameter in kilometers',
+        valueKind: 'number',
+        objectPath: ['diameter'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.type',
+        optionKey: 'satellite.type',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['type'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.orbit',
+        optionKey: 'satellite.orbit',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'object',
+        objectPath: ['orbit'],
+        arrayItem: true,
       },
       {
         name: 'creator',
@@ -433,6 +512,7 @@ const commands = [
         location: 'body',
         required: false,
         valueKind: 'string',
+        nullable: true,
       },
       {
         name: 'type',
@@ -538,6 +618,27 @@ const commands = [
         valueKind: 'array',
         repeatable: true,
         itemKind: 'object',
+        arrayItemParent: true,
+      },
+      {
+        name: 'atmosphere.compound',
+        optionKey: 'atmosphere.compound',
+        paramKey: 'atmosphere',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['compound'],
+        arrayItem: true,
+      },
+      {
+        name: 'atmosphere.percentage',
+        optionKey: 'atmosphere.percentage',
+        paramKey: 'atmosphere',
+        location: 'body',
+        required: false,
+        valueKind: 'number',
+        objectPath: ['percentage'],
+        arrayItem: true,
       },
       {
         name: 'discovered-at',
@@ -554,6 +655,7 @@ const commands = [
         location: 'body',
         required: false,
         valueKind: 'string',
+        nullable: true,
       },
       {
         name: 'satellite',
@@ -564,6 +666,59 @@ const commands = [
         valueKind: 'array',
         repeatable: true,
         itemKind: 'object',
+        arrayItemParent: true,
+      },
+      {
+        name: 'satellite.name',
+        optionKey: 'satellite.name',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['name'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.description',
+        optionKey: 'satellite.description',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        nullable: true,
+        objectPath: ['description'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.diameter',
+        optionKey: 'satellite.diameter',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        description: 'Diameter in kilometers',
+        valueKind: 'number',
+        objectPath: ['diameter'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.type',
+        optionKey: 'satellite.type',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'string',
+        objectPath: ['type'],
+        arrayItem: true,
+      },
+      {
+        name: 'satellite.orbit',
+        optionKey: 'satellite.orbit',
+        paramKey: 'satellites',
+        location: 'body',
+        required: false,
+        valueKind: 'object',
+        objectPath: ['orbit'],
+        arrayItem: true,
       },
       {
         name: 'creator',
@@ -949,25 +1104,84 @@ const auth = {
   ],
 } as const satisfies CliAuthDefinition;
 
+const agentGuide = {
+  notes: {
+    nonInteractive:
+      'Endpoint commands never prompt, so they are safe to run non-interactively. Pass --no-input to never prompt: a command that would ask fails instead, the same as it does without a terminal. galaxy login prompts by design: see authentication.',
+    authentication:
+      'Pass credentials as flags on any command: --bearer-auth (or BEARER_AUTH), --basic-auth-username (or BASIC_AUTH_USERNAME), --basic-auth-password (or BASIC_AUTH_PASSWORD), --api-key-header (or API_KEY_HEADER), --api-key-query (or API_KEY_QUERY), --api-key-cookie (or API_KEY_COOKIE), --o-auth2 (or SCALAR_O_AUTH2), --open-id-connect (or SCALAR_OPEN_ID_CONNECT). A credential that names an environment variable is read from it when its flag is not passed. A credential passed with a flag, or set in the environment, still takes precedence over a saved one. Do not run galaxy login from a script or an agent: a flow that reads a credential refuses a non-terminal stdin outright, and a browser or device flow waits for a person to finish signing in elsewhere before it gives up. Set the credential through its environment variable or flag instead.',
+    errors:
+      "Failed requests print a structured error to standard error and exit with a status that identifies the failure class. It is written in the format --format-error names (auto when the flag is not passed); pass --format-error json to read it as one JSON document. The error body carries the API's own message plus a stable code, the HTTP status, the requestId, and — where one applies — an actionable hint. When the API answered with a JSON error payload, its parsed form is under body, so structured details such as an API-specific error code or field errors can be read without parsing message. Branch on the exit status rather than on stderr text: 0 success, 1 error, 2 usage, 10 auth-failed, 11 not-found, 12 rate-limited, 13 client-error, 14 server-error, 15 connection-error. A failed request repeats its class on stderr as a stable code, with a hint when there is a concrete next step; exit 2 is a plain message with no structured body, because the command never ran. exitCodes lists every status the runtime classifies, with its code, and every status a command owns, naming that command.",
+  },
+  exitCodes: [
+    {
+      status: 0,
+      description: 'The command completed successfully.',
+    },
+    {
+      status: 1,
+      code: 'error',
+      description: 'The request failed for an unclassified reason.',
+    },
+    {
+      status: 2,
+      code: 'usage',
+      description: 'The command was invoked incorrectly (missing or invalid arguments).',
+    },
+    {
+      status: 10,
+      code: 'auth-failed',
+      description: 'Authentication or authorization failed (HTTP 401 or 403).',
+    },
+    {
+      status: 11,
+      code: 'not-found',
+      description: 'The requested resource does not exist (HTTP 404).',
+    },
+    {
+      status: 12,
+      code: 'rate-limited',
+      description: 'The request was rate limited (HTTP 429).',
+    },
+    {
+      status: 13,
+      code: 'client-error',
+      description: 'The request was rejected (any other HTTP 4xx).',
+    },
+    {
+      status: 14,
+      code: 'server-error',
+      description: 'The API failed to handle the request (HTTP 5xx).',
+    },
+    {
+      status: 15,
+      code: 'connection-error',
+      description: 'The API could not be reached, or the request timed out.',
+    },
+  ],
+} as const satisfies ContextAgentGuide;
+
 export const getProgram = (): Command =>
   createProgram({
     SDK,
     binaryName: 'galaxy',
-    version: '0.4.0', // x-release-please-version
+    version: '0.5.0', // x-release-please-version
     description: 'CLI for Scalar Galaxy',
     defaultFormat: 'auto',
     defaultErrorFormat: 'auto',
     clientOptions,
     commands,
+    agentGuide,
     groups,
     environments,
     defaultEnvironment: 'production',
     environmentEnv: 'SCALAR_ENVIRONMENT',
     baseUrlEnv: 'SCALAR_BASE_URL',
     completions,
+    manPages,
     auth,
     addUpgradeCommands,
   });
 
 /** Runs the daily update check. Called by `run()` only, so building the program makes no request. */
-export const checkForUpdates = (argv: readonly string[]): void => notifyIfOutdated('galaxy', '0.4.0', argv); // x-release-please-version
+export const checkForUpdates = (argv: readonly string[]): void => notifyIfOutdated('galaxy', '0.5.0', argv); // x-release-please-version
