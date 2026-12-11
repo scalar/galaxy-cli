@@ -29,10 +29,10 @@ Output format: auto, json, jsonl, pretty, raw, toon, yaml.
 Error output format: auto, json, jsonl, pretty, raw, toon, yaml.
 .TP
 \fB\-\-transform\fR \fI<path>\fR
-Dot\-path transform for data output.
+GJSON path to transform data output (syntax: https://github.com/tidwall/gjson/blob/master/SYNTAX.md). A path that matches nothing prints the whole output.
 .TP
 \fB\-\-transform\-error\fR \fI<path>\fR
-Dot\-path transform for error output.
+GJSON path to transform error output. A path that matches nothing prints the whole error.
 .TP
 \fB\-r\fR, \fB\-\-raw\-output\fR
 Print transformed string values without JSON quotes.
@@ -42,6 +42,9 @@ Enable SDK debug logging on standard error.
 .TP
 \fB\-\-stdin\fR
 Read JSON/YAML from stdin through EOF, waiting for delayed input.
+.TP
+\fB\-\-no\-stdin\-files\fR
+Send @ values in piped JSON/YAML as text instead of reading files.
 .TP
 \fB\-\-no\-input\fR
 Never prompt; a command that would ask fails instead.
@@ -76,7 +79,7 @@ OpenID Connect Authentication. Can also be set with the SCALAR_OPEN_ID_CONNECT e
 .PP
 .RS 4
 .nf
-galaxy planets delete '1' \-\-bearer\-auth "$BEARER_AUTH"
+galaxy planets delete '1'
 .fi
 .RE
 .SH "ENVIRONMENT"
