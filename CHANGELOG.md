@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/scalar/galaxy-cli/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* **api:** update SDK surface (14 changes) ([af62048](https://github.com/scalar/galaxy-cli/commit/af6204849b9f3f61fd283243b6edb76bc48ded04))
+
+
+### Chores
+
+* **api:** regenerate SDK ([836be14](https://github.com/scalar/galaxy-cli/commit/836be142c90df378c954d710cd2eca218e56c0f1))
+* **api:** update generated SDK content ([3bb9812](https://github.com/scalar/galaxy-cli/commit/3bb98125a36d18fef1e07c90f2fc6b3af32d6034))
+
 ## [0.4.0](https://github.com/scalar/galaxy-cli/compare/v0.3.2...v0.4.0) (2026-11-25)
 
 
