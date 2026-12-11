@@ -2,7 +2,7 @@ name: CLI SDK Release
 
 on:
   # Manual re-publish only: the automated publish for each release runs as the `publish` job
-  # inside release-please.yml, in the same run that cuts the tag (dispatching a workflow here
+  # inside release-please.yml, which runs on the published release (dispatching a workflow here
   # instead would resolve it on the repository's default branch only, which breaks releasing
   # from any other release line). Dispatch this workflow at an existing release tag to re-run
   # a failed or skipped publish. A dispatched run is top-level, so OIDC trusted-publisher
@@ -100,10 +100,9 @@ jobs:
       # leaving `brew install` on the previous version until the job was re-run. The tag and the
       # GitHub Release already exist either way, so a failure here still leaves a release to publish
       # again once the secret is fixed, but nothing has shipped that the second attempt has to
-      # reconcile. The errors below say to re-run this job alone: in release-please.yml, re-running
-      # the release-please job too (a whole-run re-run, or "failed jobs" when its back-sync also
-      # failed) finds the release PR already tagged, reports no release created, and skips this job,
-      # so the run goes green with the release still empty. A single-job re-run keeps its outputs.
+      # reconcile. The errors below say to re-run this job alone: a single-job re-run keeps the
+      # release job's outputs and repeats nothing else, where re-running the whole workflow would
+      # also repeat every publish that already went through.
       - name: Check Homebrew tap token
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
@@ -406,6 +405,13 @@ jobs:
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: |
+          # Homebrew has no prerelease line: the formula in the tap is what every `brew install`
+          # and `brew upgrade` gets. A prerelease (`1.3.0-beta.2`) is released everywhere else
+          # but never written here, so the tap keeps the last stable release.
+          if [[ "$PKG_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-[0-9A-Za-z.-]+(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::notice::$PKG_VERSION is a prerelease; the Homebrew tap keeps the last stable release."
+            exit 0
+          fi
           # Reads back the archives the preceding asset step just uploaded. That step runs
           # `gh release upload` on the ambient GITHUB_TOKEN, which can only write releases in
           # the repository the workflow runs in, so the download must resolve against

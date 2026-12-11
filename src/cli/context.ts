@@ -41,7 +41,7 @@ export type ContextOption = {
   readonly env?: string;
 };
 
-/** Where a command comes from: the API description, the runtime itself, or the CLI's custom code. */
+/** Where a command comes from: the API description, the runtime itself, or the CLI's extension code. */
 export type ContextSource = 'generated' | 'builtin' | 'custom';
 
 /**
@@ -301,7 +301,7 @@ export const CONTEXT_COMMAND_NAME = 'context';
 
 /**
  * Registers the hidden `context` command. It prints the tree of the program it is attached to when it
- * runs, not when it is registered, so commands added afterwards (by custom code) are part of it.
+ * runs, not when it is registered, so commands added afterwards (by extension code) are part of it.
  */
 export const addContextCommand = (
   program: Command,

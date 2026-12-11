@@ -22,8 +22,11 @@ brew install --cask scalar/galaxy-cli-tap/galaxy
 # Had the `galaxy` formula installed? Run `brew uninstall --formula galaxy` before the install above.
 
 # Direct download — standalone binary, no Node.js required
-curl -fsSL "https://github.com/scalar/galaxy-cli/releases/latest/download/galaxy-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').tar.gz" | tar xz galaxy
-sudo mv galaxy /usr/local/bin/
+dir="$(mktemp -d)"
+curl -fsSL "https://github.com/scalar/galaxy-cli/releases/latest/download/galaxy-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').tar.gz" | tar xz -C "$dir" galaxy man
+sudo mv "$dir/galaxy" /usr/local/bin/
+sudo mkdir -p /usr/local/share/man/man1 && sudo cp "$dir"/man/*.1 /usr/local/share/man/man1/
+rm -rf "$dir"
 
 # Windows — download and extract galaxy-windows-x64.zip, then add it to PATH
 # https://github.com/scalar/galaxy-cli/releases/latest/download/galaxy-windows-x64.zip
@@ -59,12 +62,13 @@ galaxy planets list --limit '10' --offset '0'
 Command and flag names are generated from the API description — do not guess them. Run `galaxy <resource> --help`, or look the command up in [api.md](../../../api.md), before running one.
 
 - This API has more than one environment: pass `--environment <name>` (default `production`) or set `SCALAR_ENVIRONMENT`, and run `galaxy environments` to list them.
-- On the commands generated from the API, a flag or credential whose value begins with `@` is read from a file (`--FLAG @./body.json`), and a JSON object of inputs can be piped on stdin instead of passed as flags. The global options (`--base-url`, `--format` and the rest) are read exactly as written.
+- On the commands generated from the API, a flag or credential whose value begins with `@` is read from a file (`--FLAG @./body.json`), and a JSON object of inputs can be piped on stdin instead of passed as flags. A piped key that no flag declares is sent in the request body; a command that sends no body leaves it out. The global options (`--base-url`, `--format` and the rest) are read exactly as written.
+- A string in piped input that begins with `@` is read from a local file too. When you pipe content you did not write yourself (a fetched page, an API response, a file from elsewhere), pass `--no-stdin-files` so every piped value is sent as text.
 
 ## Scripting and agents
 
 - Pass `--format toon` for token-efficient structured output: a uniform list collapses into one header plus a row per item, with a definitive `[N]` count. Use `--format json` when the output is fed to a JSON parser.
-- Use `--max-items <count>` to bound paginated, streaming, and WebSocket commands before they fill the context, and `--transform <dot.path>` to keep only the field you need.
+- Use `--max-items <count>` to bound paginated, streaming, and WebSocket commands before they fill the context, and `--transform <path>` (GJSON syntax, such as `data.#.id`) to keep only the fields you need.
 - Endpoint commands never prompt, so they are safe to run non-interactively.
 - Branch on the exit status rather than on stderr text: `0` success, `1` `error`, `2` `usage`, `10` `auth-failed`, `11` `not-found`, `12` `rate-limited`, `13` `client-error`, `14` `server-error`, `15` `connection-error`. A failed request repeats its class on stderr as a stable `code`, with a `hint` when there is a concrete next step; exit `2` is a plain message with no structured body, because the command never ran.
 - A failed request prints a structured error to standard error — the API's `message`, a stable `code`, the HTTP `status`, the `requestId`, a `hint` where one applies, and the API's parsed JSON error under `body` — so pass `--format-error json` and read the fields rather than the text.

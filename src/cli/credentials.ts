@@ -15,6 +15,7 @@ import {
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { redactUrl } from '../sdk/internal/utils/log';
 import { keychainClear, keychainLookup, keychainRead, keychainStore, keychainSupported } from './keychain';
 
 /** Where the credential store lives. Every field comes from the generated auth definition. */
@@ -306,8 +307,13 @@ export const profileKey = (baseUrl: string): string => {
     url = new URL(trimmed);
   } catch {
     // Not a URL this can take apart — an unusual `--base-url`, or the `default` case above. Keyed
-    // verbatim, which still files it consistently; it simply gets none of the normalization below.
-    return trimmed;
+    // by its own text, which still files it consistently; it simply gets none of the normalization
+    // below. That text is masked the way a printed URL is, since a password holding `/` (`https://user:pa/ss@host`) is
+    // exactly what stops `URL` from parsing it, and the key is the keychain account name and is
+    // printed by `logout --all`. The mask is deterministic, so one spelling still finds one profile.
+    // Cut at the query and fragment first, as the parsed branch drops them: a credential under a name
+    // outside the common list (`?session=…`) is not masked by the rule, so it is not kept at all.
+    return redactUrl(trimmed.replace(/[?#].*$/su, ''));
   }
   // Credentials never belong in the key. A `--base-url https://user:pass@host` would otherwise put
   // them in the keychain account, which the Linux helper passes on its command line for any other

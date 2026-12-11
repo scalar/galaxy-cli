@@ -27,7 +27,7 @@ Everything about planets
 It's easy to say you know them all, but do you really? Retrieve all the planets and check whether you missed one.
 
 ```sh
-galaxy planets list --bearer-auth "$BEARER_AUTH" --limit '10' --offset '0'
+galaxy planets list --limit '10' --offset '0'
 ```
 
 ### Create a planet
@@ -35,7 +35,7 @@ galaxy planets list --bearer-auth "$BEARER_AUTH" --limit '10' --offset '0'
 Time to play god and create a new planet. What do you think? Ah, don't think too much. What could go wrong anyway?
 
 ```sh
-galaxy planets create --bearer-auth "$BEARER_AUTH" --name 'Mars'
+galaxy planets create --name 'Mars'
 ```
 
 ### Get a planet
@@ -43,7 +43,7 @@ galaxy planets create --bearer-auth "$BEARER_AUTH" --name 'Mars'
 You'll better learn a little bit more about the planets. It might come in handy once space travel is available for everyone.
 
 ```sh
-galaxy planets retrieve '1' --bearer-auth "$BEARER_AUTH"
+galaxy planets retrieve '1'
 ```
 
 ### Update a planet
@@ -51,7 +51,7 @@ galaxy planets retrieve '1' --bearer-auth "$BEARER_AUTH"
 Sometimes you make mistakes, that's fine. No worries, you can update all planets.
 
 ```sh
-galaxy planets update '1' --bearer-auth "$BEARER_AUTH" --name 'Mars'
+galaxy planets update '1' --name 'Mars'
 ```
 
 ### Delete a planet
@@ -59,7 +59,7 @@ galaxy planets update '1' --bearer-auth "$BEARER_AUTH" --name 'Mars'
 This endpoint was used to delete planets. Unfortunately, that caused a lot of trouble for planets with life. So, this endpoint is now deprecated and should not be used anymore.
 
 ```sh
-galaxy planets delete '1' --bearer-auth "$BEARER_AUTH"
+galaxy planets delete '1'
 ```
 
 ### Upload an image to a planet
@@ -67,7 +67,7 @@ galaxy planets delete '1' --bearer-auth "$BEARER_AUTH"
 Got a crazy good photo of a planet? Share it with the world!
 
 ```sh
-galaxy planets upload-image '1' --bearer-auth "$BEARER_AUTH"
+galaxy planets upload-image '1'
 ```
 
 ## `CelestialBodies`
@@ -79,7 +79,7 @@ Celestial bodies are the planets and satellites in the Scalar Galaxy.
 Stars, moons, comets, the occasional rogue asteroid — if it glows or drifts through the void, you can add it here.
 
 ```sh
-printf '%s' '{}' | galaxy celestial-bodies create --bearer-auth "$BEARER_AUTH"
+printf '%s' '{}' | galaxy celestial-bodies create
 ```
 
 ## `Authentication`
@@ -92,7 +92,6 @@ Time to create a user account, eh?
 
 ```sh
 galaxy authentication create-user \
-  --bearer-auth "$BEARER_AUTH" \
   --name 'Marc' \
   --email 'marc@scalar.com' \
   --password 'i-love-scalar'
@@ -103,10 +102,7 @@ galaxy authentication create-user \
 Yeah, this is the boring security stuff. Just get your super secret token and move on.
 
 ```sh
-galaxy authentication create-token \
-  --bearer-auth "$BEARER_AUTH" \
-  --email 'marc@scalar.com' \
-  --password 'i-love-scalar'
+galaxy authentication create-token --email 'marc@scalar.com' --password 'i-love-scalar'
 ```
 
 ### Get authenticated user
@@ -114,5 +110,5 @@ galaxy authentication create-token \
 Find yourself they say. That's what you can do here.
 
 ```sh
-galaxy authentication list-me --bearer-auth "$BEARER_AUTH"
+galaxy authentication list-me
 ```
